@@ -3,3 +3,4 @@ node_modules/
 dist/
 tools/out/
 npm-debug.log
+release/

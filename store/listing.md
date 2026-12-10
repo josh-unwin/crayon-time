@@ -2,13 +2,22 @@
 
 Copy/paste material for Zepp Console → Watchface → Submit.
 
+## Two listings: round and square
+
+The Zepp store rejects a package that supports both round and square watches, so
+there are two watch face listings, each with its own appId and name
+(`store/release.json`). `npm run release` builds both packages:
+
+| Listing | Name | Package | Images |
+| --- | --- | --- | --- |
+| Round | Crayon Time | `release/round/*.zab` | `store/round/` |
+| Square | Crayon Time Square | `release/square/*.zab` | `store/square/` |
+
 ## Basics
 
-- **Name:** Crayon Time
 - **Category:** Digital (or Creative / Fun, whichever the console offers)
 - **Language:** English
-- **Package:** `dist/<appId>-Crayon_Time-<version>-*.zab` (run `zeus build` after setting the real appId)
-- **Supported devices:** auto-detected from the package (all round + square ZeppOS 3.0+ watches)
+- **Supported devices:** auto-detected from the package
 
 ## Short description
 
@@ -26,9 +35,8 @@ time you raise your wrist.
   date, distance, calories, or nothing at all
 - Long-press the face to choose what each line shows
 - Battery-friendly always-on display with thin crayon digits
-- Works on round and square Amazfit watches
 
-## Preview images (store/)
+## Preview images (store/round/, store/square/)
 
 Each 360×360, transparent background:
 
@@ -36,9 +44,8 @@ Each 360×360, transparent background:
 2. `preview-2-battery-date.png`
 3. `preview-3-time-only.png`
 4. `preview-4-distance-calories.png`
-5. `preview-5-square.png`
 
-App icon: `icon.png` (240×240, transparent, circular).
+Icon: `icon.png` (240×240, transparent).
 
 ## Permissions used
 

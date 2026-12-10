@@ -5,7 +5,8 @@
   "description": "Crayon Time — a hand-drawn ZeppOS watch face",
   "scripts": {
     "gen": "node tools/generate.mjs",
-    "store": "node tools/store-assets.cjs"
+    "store": "node tools/store-assets.cjs",
+    "release": "node tools/release.mjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",

@@ -59,6 +59,10 @@ Never hand-edit `watchface/glyphs.js` or the PNGs — change the generator and r
   permission is in `app.json`. An uncaught throw in `build()` leaves the face
   completely blank (the picker preview still looks fine), so keep risky calls inside
   `this.step(...)`; failures then show as red text on the face.
+- The Zepp store rejects a package mixing round and square devices. `app.json` keeps
+  both shapes for `zeus preview`; `npm run release` (tools/release.mjs) builds one
+  package per shape into `release/` using the appIds/names in `store/release.json`.
+  `zeus build` wipes `dist/`, so never keep outputs there.
 - No logs reach you from `zeus preview`. To debug on-device, temporarily point the
   watchface `path` at a probe file that prints results with TEXT widgets.
 - Verify a build by unzipping the `.zab` → `.zpk` → `device.zip`.
