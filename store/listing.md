@@ -21,7 +21,7 @@ crayon colour, and each one is a wobbly, hand-drawn scribble — so the same num
 never looks quite the same twice. The face redraws itself every minute and every
 time you raise your wrist.
 
-- Big, colourful hand-drawn time (12h/24h follows your watch setting)
+- Big, colourful hand-drawn time (12h or 24h, following your watch setting)
 - Two customisable lines above and below the time: steps, heart rate, battery,
   date, distance, calories, or nothing at all
 - Long-press the face to choose what each line shows

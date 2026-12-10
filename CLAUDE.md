@@ -33,6 +33,14 @@ the same twice.
 - AOD (always-on) uses the system `IMG_TIME` widget with fixed-size cells
   (`images/aod/*`), because JS can't be relied on to tick in AOD. Hours and minutes
   use different sets, but two identical minute digits look the same in AOD.
+- The time is on a fixed digit grid (`TIME` in the generator, `timeLayout()` in
+  both) shared by the live face and AOD, so digits don't jump on wrist raise
+  (Zepp's AOD guidelines ask for this). Big glyphs are re-rolled until they fit
+  their cell. A one-digit hour shifts the group half a cell left to stay centred;
+  IMG_TIME can't do that itself, so AOD has two pre-positioned copies and
+  `setAodLayout()` shows the right one on every render. `hour_align: RIGHT` puts
+  a lone hour digit in the right-hand cell of the two-cell hour box (seen on-device).
+- 12/24h follows the watch's system setting; 24h shows a leading zero (`09:55`).
 
 Never hand-edit `watchface/glyphs.js` or the PNGs — change the generator and re-run.
 

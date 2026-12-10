@@ -13,7 +13,7 @@ const widgets = []; let face; let groupN = 0
 const ui = {
   widget: { IMG: 'IMG', IMG_TIME: 'IMG_TIME', WIDGET_DELEGATE: 'DELEGATE', WATCHFACE_EDIT_GROUP: 'GROUP', WATCHFACE_EDIT_MASK: 'MASK', WATCHFACE_EDIT_FG_MASK: 'FG', TEXT: 'TEXT' },
   prop: { MORE: 'MORE', VISIBLE: 'VISIBLE', CURRENT_TYPE: 'CT' },
-  show_level: { ONLY_NORMAL: 1, ONAL_AOD: 2, ONLY_EDIT: 4 }, align: { LEFT: 0, CENTER_H: 1 }, text_style: { WRAP: 1 }, edit_type: ET,
+  show_level: { ONLY_NORMAL: 1, ONAL_AOD: 2, ONLY_EDIT: 4 }, align: { LEFT: 0, CENTER_H: 1, RIGHT: 2 }, text_style: { WRAP: 1 }, edit_type: ET,
   createWidget(type, p) {
     const w = { type, p: { ...p }, visible: true, current: type === 'GROUP' ? KEY2TYPE[[topKey, botKey][groupN++]] : undefined,
       setProperty(k, v) { if (k === 'MORE') Object.assign(this.p, v); else if (k === 'VISIBLE') this.visible = v },
@@ -28,7 +28,7 @@ const mocks = {
   Time: class { getFormatHour() { return +hour } getMinutes() { return +minute } getDate() { return 9 } getMonth() { return 12 } onPerMinute() {} },
   Step: class { getCurrent() { return 8412 } }, HeartRate: class { getLast() { return 72 } },
   Battery: class { getCurrent() { return 76 } }, Distance: class { getCurrent() { return 5321 } }, Calorie: class { getCurrent() { return 280 } },
-  getDateFormat: () => 1, DATE_FORMAT_DMY: 1, getDistanceUnit: () => 0, DISTANCE_UNIT_IMPERIAL: 1,
+  getDateFormat: () => 1, DATE_FORMAT_DMY: 1, getTimeFormat: () => (process.env.H24 ? 1 : 0), TIME_FORMAT_24: 1, getDistanceUnit: () => 0, DISTANCE_UNIT_IMPERIAL: 1,
   WatchFace: (d) => { face = d }
 }
 new Function(...Object.keys(mocks), src)(...Object.values(mocks))
@@ -48,9 +48,11 @@ face.build()
     if (w.type === 'IMG' || w.type === 'MASK' || w.type === 'FG') await draw(w.p.src, w.p.x, w.p.y)
     if (w.type === 'TEXT') { ctx.fillStyle = '#' + w.p.color.toString(16).padStart(6, '0'); ctx.font = `${w.p.text_size}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(w.p.text, w.p.x + w.p.w / 2, w.p.y + w.p.text_size) }
     if (w.type === 'IMG_TIME') {
-      const hh = String(hour).padStart(2, '0'), mm = String(minute).padStart(2, '0')
+      const hh = w.p.hour_zero ? String(hour).padStart(2, '0') : String(hour), mm = String(minute).padStart(2, '0')
       const cw = Math.ceil((await loadImage(asset(w.p.hour_array[0]))).width * ratio), mw = Math.ceil((await loadImage(asset(w.p.minute_array[0]))).width * ratio)
-      for (let i = 0; i < 2; i++) await draw(w.p.hour_array[hh[i]], w.p.hour_startX + i * (cw + w.p.hour_space), w.p.hour_startY)
+      // Assumes hour_align RIGHT right-aligns a lone hour digit within the two-digit box.
+      const hx = hh.length === 1 ? w.p.hour_startX + cw + w.p.hour_space : w.p.hour_startX
+      for (let i = 0; i < hh.length; i++) await draw(w.p.hour_array[hh[i]], hx + i * (cw + w.p.hour_space), w.p.hour_startY)
       for (let i = 0; i < 2; i++) await draw(w.p.minute_array[mm[i]], w.p.minute_startX + i * (mw + w.p.minute_space), w.p.minute_startY)
     }
   }

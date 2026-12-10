@@ -1,6 +1,6 @@
 {
   "name": "crayon-time",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "description": "Crayon Time — a hand-drawn ZeppOS watch face",
   "scripts": {

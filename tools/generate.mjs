@@ -32,6 +32,12 @@ const SMALL = { height: 50, stroke: 6.5, jitter: 3.2, variants: 6 }
 const ICON = { height: 52, stroke: 6, jitter: 2.6, variants: 4 }
 const COLON_VARIANTS = 2
 
+// The time sits on a fixed grid of digit cells shared by the live face and the
+// always-on display (whose system IMG_TIME widget needs fixed cells), so the
+// digits don't jump when the wrist is raised. Every big glyph must fit within
+// halfW of its logical centre; wider scribbles are re-rolled.
+const TIME = { halfW: 52, space: 2, colonW: 26 }
+
 // ---------------------------------------------------------------- randomness
 // Seeded so regenerating gives identical files (no noisy diffs).
 function mulberry32(seed) {
@@ -161,13 +167,25 @@ for (const dir of ASSET_DIRS) fs.rmSync(dir, { recursive: true, force: true })
 const meta = { big: {}, colon: [], small: {}, sym: {}, icon: {}, aod: {} }
 const canvases = { big: {}, colon: [], small: {}, sym: {}, icon: {} } // kept for previews
 
+/** Re-rolls a glyph until it fits its time cell (deterministic: the RNG is seeded). */
+let misfits = 0
+function fitted(make) {
+  let r
+  for (let i = 0; i < 80; i++) {
+    r = make()
+    if (Math.max(r.meta.cx, r.meta.w - r.meta.cx) <= TIME.halfW) return r
+  }
+  misfits++
+  return r
+}
+
 // Big time digits: 14 variants per digit, two per colour.
 for (const d of Object.keys(DIGITS)) {
   meta.big[d] = []
   canvases.big[d] = []
   for (let v = 0; v < BIG.variants; v++) {
     const color = COLORS[v % COLORS.length]
-    const r = render(scribble(DIGITS[d], BIG), { scale: BIG.height / 100, stroke: BIG.stroke, color })
+    const r = fitted(() => render(scribble(DIGITS[d], BIG), { scale: BIG.height / 100, stroke: BIG.stroke, color }))
     writePng(`big/${d}_${v}.png`, r.canvas)
     meta.big[d].push(r.meta)
     canvases.big[d].push(r)
@@ -231,44 +249,45 @@ for (const name of Object.keys(ICONS)) {
 }
 
 // Always-on display: the system's IMG_TIME widget draws these without running
-// our JS, so it needs fixed-size cells (one per digit, glyph centred on its
-// logical centre). Hours and minutes use different shapes + colours so a
-// repeated digit still looks different.
-// Smaller + thinner than the live digits: fewer lit pixels, and fixed cells
-// waste width so full-size glyphs would run off a round screen.
-const AOD = { height: 116, stroke: 9, jitter: 3, tilt: 5 }
+// our JS, so each digit is drawn into a fixed TIME cell with its logical centre
+// in the middle — the same spot the live face centres its digits on. Same
+// height as the live digits but thinner (fewer lit pixels). Hours and minutes
+// use different shapes + colours so a repeated digit still looks different.
+const AOD = { height: BIG.height, stroke: 8, jitter: 3, tilt: 5 }
 const AOD_SETS = { h: COLORS[3], m: COLORS[0] } // blue hours, orange minutes
+const aodItems = {}
 for (const [key, color] of Object.entries(AOD_SETS)) {
-  const items = Object.keys(DIGITS).map((d) =>
-    render(scribble(DIGITS[d], AOD), { scale: AOD.height / 100, stroke: AOD.stroke, color })
+  aodItems[key] = Object.keys(DIGITS).map((d) =>
+    fitted(() => render(scribble(DIGITS[d], AOD), { scale: AOD.height / 100, stroke: AOD.stroke, color }))
   )
-  const halfW = Math.max(...items.map((r) => Math.max(r.meta.cx, r.meta.w - r.meta.cx)))
-  const halfH = Math.max(...items.map((r) => Math.max(r.meta.cy, r.meta.h - r.meta.cy)))
-  const cw = Math.ceil(halfW * 2)
-  const ch = Math.ceil(halfH * 2)
-  items.forEach((r, d) => {
-    const cell = createCanvas(cw, ch)
-    cell.getContext('2d').drawImage(r.canvas, Math.round(cw / 2 - r.meta.cx), Math.round(ch / 2 - r.meta.cy))
-    writePng(`aod/${key}_${d}.png`, cell)
-  })
-  meta.aod[key] = { w: cw, h: ch }
 }
+const aodColon = render(scribble(SYMBOLS.colon, { ...AOD, jitter: 1.2 }), {
+  scale: AOD.height / 100,
+  stroke: AOD.stroke,
+  color: COLORS[6], // yellow
+  dotBoost: 1.1
+})
 {
-  const r = render(scribble(SYMBOLS.colon, { ...AOD, jitter: 1.2 }), {
-    scale: AOD.height / 100,
-    stroke: AOD.stroke,
-    color: COLORS[6], // yellow
-    dotBoost: 1.1
-  })
-  writePng('aod/colon.png', r.canvas)
-  meta.aod.colon = r.meta
+  const all = [...aodItems.h, ...aodItems.m, aodColon]
+  const cellH = 2 * Math.ceil(Math.max(...all.map((r) => Math.max(r.meta.cy, r.meta.h - r.meta.cy))))
+  const cell = (r, w) => {
+    const c = createCanvas(w, cellH)
+    c.getContext('2d').drawImage(r.canvas, Math.round(w / 2 - r.meta.cx), Math.round(cellH / 2 - r.meta.cy))
+    return c
+  }
+  for (const key of Object.keys(aodItems)) {
+    aodItems[key].forEach((r, d) => writePng(`aod/${key}_${d}.png`, cell(r, TIME.halfW * 2)))
+  }
+  writePng('aod/colon.png', cell(aodColon, TIME.colonW))
+  meta.aod = { cellW: TIME.halfW * 2, cellH, colonW: TIME.colonW }
 }
+if (misfits) console.warn(`warning: ${misfits} time glyphs are wider than their cell`)
 
 // ---------------------------------------------------------------- layout
 // Shared by the generated previews/masks and the watch face (emitted into
 // glyphs.js), so edit-mode cut-outs always line up with the live layout.
 const LAYOUT = {
-  digitGap: 8, // space between big glyphs
+  time: TIME, // fixed digit grid, see TIME above
   // Stat lines sit this far above/below the centre, per screen shape. Round: as far
   // out as the circle allows for a full slot; square: near the top/bottom edge of
   // the squattest square (390x450 = 554 design px tall).
@@ -304,16 +323,26 @@ function drawStat(ctx, cx, y, icon, value) {
   })
 }
 
+/** Time layout relative to the screen centre (mirrors timeLayout() in the face). */
+function timeLayout(hourLen) {
+  const units = TIME.colonW / 2 + TIME.space + TIME.halfW
+  const tens = units + 2 * TIME.halfW + TIME.space
+  if (hourLen !== 1) return { digits: [-tens, -units, units, tens], colon: 0 }
+  const s = -(2 * TIME.halfW + TIME.space) / 2
+  return { digits: [-units + s, units + s, tens + s], colon: s }
+}
+
 function drawTime(ctx, W, midY, time) {
-  const parts = time.split('').map((ch, i) =>
-    ch === ':' ? canvases.colon[2][0] : canvases.big[ch][[5, 1, 3, 6][i > 2 ? i - 1 : i]]
-  )
-  const total = parts.reduce((a, r) => a + r.meta.w, 0) + LAYOUT.digitGap * (parts.length - 1)
-  let x = (W - total) / 2
-  for (const r of parts) {
-    ctx.drawImage(r.canvas, Math.round(x), Math.round(midY - r.meta.cy))
-    x += r.meta.w + LAYOUT.digitGap
-  }
+  const [h, m] = time.split(':')
+  const digits = (h + m).split('')
+  const { digits: xs, colon } = timeLayout(h.length)
+  const picks = [5, 1, 3, 6]
+  digits.forEach((ch, i) => {
+    const r = canvases.big[ch][picks[i]]
+    ctx.drawImage(r.canvas, Math.round(W / 2 + xs[i] - r.meta.cx), Math.round(midY - r.meta.cy))
+  })
+  const c = canvases.colon[2][0]
+  ctx.drawImage(c.canvas, Math.round(W / 2 + colon - c.meta.cx), Math.round(midY - c.meta.cy))
 }
 
 function composeFace(shape, W, H, time, top, bottom) {

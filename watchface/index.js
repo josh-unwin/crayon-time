@@ -3,12 +3,19 @@ import { px } from '@zos/utils'
 import { getDeviceInfo } from '@zos/device'
 import { getScene, SCENE_AOD, SCENE_SETTINGS } from '@zos/app'
 import { Time, Step, HeartRate, Battery, Distance, Calorie } from '@zos/sensor'
-import { getDateFormat, DATE_FORMAT_DMY, getDistanceUnit, DISTANCE_UNIT_IMPERIAL } from '@zos/settings'
+import {
+  getDateFormat,
+  DATE_FORMAT_DMY,
+  getDistanceUnit,
+  DISTANCE_UNIT_IMPERIAL,
+  getTimeFormat,
+  TIME_FORMAT_24
+} from '@zos/settings'
 import { GLYPHS, COLOR_COUNT, LAYOUT } from './glyphs'
 
 // Extra randomness on top of the pre-drawn variants (design px).
-const DIGIT_JITTER_X = 3 // random extra spacing per big glyph
-const DIGIT_JITTER_Y = 5 // random baseline wobble per big glyph
+const DIGIT_JITTER_X = 2 // random nudge per big glyph (kept small: AOD shares the grid)
+const DIGIT_JITTER_Y = 4 // random baseline wobble per big glyph
 const STAT_JITTER_Y = 2
 const MAX_STAT_CHARS = 6
 
@@ -38,6 +45,30 @@ function hiddenImg() {
   })
   w.setProperty(ui.prop.VISIBLE, false)
   return w
+}
+
+/**
+ * Time layout on the digit grid shared with the always-on display, in design px
+ * relative to the screen centre: { digits: [hour..., minuteTens, minuteUnits], colon }.
+ * Two-digit hours sit on a grid centred on the colon; a one-digit hour ("9:55")
+ * shifts the whole group left half a cell so it stays centred.
+ */
+function timeLayout(hourLen) {
+  const T = LAYOUT.time
+  const units = T.colonW / 2 + T.space + T.halfW
+  const tens = units + 2 * T.halfW + T.space
+  if (hourLen !== 1) return { digits: [-tens, -units, units, tens], colon: 0 }
+  const s = -(2 * T.halfW + T.space) / 2
+  return { digits: [-units + s, units + s, tens + s], colon: s }
+}
+
+/** 24-hour clocks show a leading zero ("09:55"), 12-hour ones don't ("9:55"). */
+function is24h() {
+  try {
+    return getTimeFormat() === TIME_FORMAT_24
+  } catch (e) {
+    return false
+  }
 }
 
 /** Places a glyph so its logical centre lands on (left + cx, centreY). */
@@ -292,37 +323,31 @@ WatchFace({
     const time = this.sensor('time', Time)
     const hour = time.getFormatHour()
     const minute = time.getMinutes()
-    const text = String(hour) + (minute < 10 ? '0' : '') + minute // no leading zero on the hour
-    const hourLen = text.length - 2
+    const hourText = hour < 10 && is24h() ? '0' + hour : String(hour)
+    const text = hourText + (minute < 10 ? '0' : '') + minute
+    const hourLen = hourText.length
+    this.setAodLayout(hourLen)
 
     // Every glyph (and the colon) gets its own colour, so repeated digits always
     // differ. Big variant v is drawn in colour v % COLOR_COUNT; pick one of the
     // shapes that share the chosen colour.
     const colours = shuffled(COLOR_COUNT)
-    const parts = []
+    const layout = timeLayout(hourLen)
     for (let i = 0; i < text.length; i++) {
-      if (i === hourLen) {
-        const c = colours[4]
-        const k = randInt(GLYPHS.colon[c].length)
-        parts.push({ widget: this.colon, src: `images/colon/${c}_${k}.png`, meta: GLYPHS.colon[c][k] })
-      }
       const d = text[i]
       const sameColour = []
       for (let v = colours[i]; v < GLYPHS.big[d].length; v += COLOR_COUNT) sameColour.push(v)
       const v = pick(sameColour)
-      parts.push({ widget: this.digits[i], src: `images/big/${d}_${v}.png`, meta: GLYPHS.big[d][v] })
+      const meta = GLYPHS.big[d][v]
+      const x = this.cx + px(layout.digits[i]) - px(meta.cx) + jitter(px(DIGIT_JITTER_X))
+      place(this.digits[i], `images/big/${d}_${v}.png`, meta, x, this.cy + jitter(px(DIGIT_JITTER_Y)))
     }
-
-    const gaps = parts.map(() => px(LAYOUT.digitGap) + jitter(px(DIGIT_JITTER_X)))
-    let total = 0
-    parts.forEach((p, i) => (total += px(p.meta.w) + (i ? gaps[i] : 0)))
-    let x = this.cx - total / 2
-    parts.forEach((p, i) => {
-      if (i) x += gaps[i]
-      place(p.widget, p.src, p.meta, x, this.cy + jitter(px(DIGIT_JITTER_Y)))
-      x += px(p.meta.w)
-    })
     for (let i = text.length; i < this.digits.length; i++) this.digits[i].setProperty(ui.prop.VISIBLE, false)
+
+    const c = colours[4]
+    const k = randInt(GLYPHS.colon[c].length)
+    const colonMeta = GLYPHS.colon[c][k]
+    place(this.colon, `images/colon/${c}_${k}.png`, colonMeta, this.cx + px(layout.colon) - px(colonMeta.cx), this.cy)
   },
 
   renderStat(line) {
@@ -360,42 +385,65 @@ WatchFace({
 
   // Always-on display: drawn by the system's IMG_TIME widget (no JS runs per
   // minute in AOD), using fixed hour/minute digit sets in different shapes and
-  // colours. Thin strokes keep lit pixels well under the 10% AOD guideline.
+  // colours. The cells sit on the same grid as the live digits, so nothing jumps
+  // when the wrist is raised. IMG_TIME can't re-centre itself, so there are two
+  // copies — laid out for one- and two-digit hours — and setAodLayout() shows the
+  // one matching the live face (refreshed every minute while awake).
+  // Thin strokes keep lit pixels under the 10% guideline.
   buildAod() {
-    const { h, m, colon } = GLYPHS.aod
-    const gap = px(2)
-    const total = 2 * px(h.w) + 2 * px(m.w) + px(colon.w) + 4 * gap
-    const left = this.cx - total / 2
+    const { cellW, cellH, colonW } = GLYPHS.aod
+    const top = Math.round(this.cy - px(cellH) / 2)
+    const space = px(LAYOUT.time.space)
+    const pitch = px(cellW) + space
     const hourArray = []
     const minuteArray = []
     for (let d = 0; d < 10; d++) {
       hourArray.push(`images/aod/h_${d}.png`)
       minuteArray.push(`images/aod/m_${d}.png`)
     }
-    const colonX = left + 2 * px(h.w) + 2 * gap
+    const build = (hourLen) => {
+      const { digits, colon } = timeLayout(hourLen)
+      // The hour box is always two cells; a lone digit is right-aligned into the
+      // cell next to the colon (confirmed on-device).
+      const hourRightCell = this.cx + px(digits[hourLen - 1]) - px(cellW) / 2
+      const minuteTens = digits[hourLen]
+      return [
+        ui.createWidget(ui.widget.IMG_TIME, {
+          hour_zero: hourLen === 1 ? 0 : 1,
+          hour_startX: Math.round(hourRightCell - pitch),
+          hour_startY: top,
+          hour_array: hourArray,
+          hour_space: space,
+          hour_align: ui.align.RIGHT,
+          minute_follow: 0,
+          minute_zero: 1,
+          minute_startX: Math.round(this.cx + px(minuteTens) - px(cellW) / 2),
+          minute_startY: top,
+          minute_array: minuteArray,
+          minute_space: space,
+          minute_align: ui.align.LEFT,
+          show_level: AOD_LEVEL()
+        }),
+        ui.createWidget(ui.widget.IMG, {
+          x: Math.round(this.cx + px(colon) - px(colonW) / 2),
+          y: top,
+          src: 'images/aod/colon.png',
+          show_level: AOD_LEVEL()
+        })
+      ]
+    }
+    this.aodSets = { 1: build(1), 2: build(2) }
+    const t = this.sensor('time', Time)
+    const hour = t.getFormatHour()
+    this.setAodLayout(hour < 10 && !is24h() ? 1 : 2)
+  },
 
-    ui.createWidget(ui.widget.IMG_TIME, {
-      hour_zero: 1,
-      hour_startX: Math.round(left),
-      hour_startY: Math.round(this.cy - px(h.h) / 2),
-      hour_array: hourArray,
-      hour_space: gap,
-      hour_align: ui.align.LEFT,
-      minute_follow: 0,
-      minute_zero: 1,
-      minute_startX: Math.round(colonX + px(colon.w) + gap),
-      minute_startY: Math.round(this.cy - px(m.h) / 2),
-      minute_array: minuteArray,
-      minute_space: gap,
-      minute_align: ui.align.LEFT,
-      show_level: AOD_LEVEL()
-    })
-    ui.createWidget(ui.widget.IMG, {
-      x: Math.round(colonX),
-      y: Math.round(this.cy - px(colon.cy)),
-      src: 'images/aod/colon.png',
-      show_level: AOD_LEVEL()
-    })
+  setAodLayout(hourLen) {
+    if (!this.aodSets || this.aodHourLen === hourLen) return
+    this.aodHourLen = hourLen
+    for (const len of [1, 2]) {
+      this.aodSets[len].forEach((w) => w.setProperty(ui.prop.VISIBLE, len === hourLen))
+    }
   },
 
   onDestroy() {}
