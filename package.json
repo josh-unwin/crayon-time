@@ -1,0 +1,14 @@
+{
+  "name": "crayon-time",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Crayon Time — a hand-drawn ZeppOS watch face",
+  "scripts": {
+    "gen": "node tools/generate.mjs",
+    "store": "node tools/store-assets.cjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@zeppos/device-types": "^3.0.1"
+  }
+}

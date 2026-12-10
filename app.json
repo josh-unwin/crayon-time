@@ -1,0 +1,49 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1199001,
+    "appName": "Crayon Time",
+    "appType": "watchface",
+    "version": {
+      "code": 7,
+      "name": "1.0.0"
+    },
+    "icon": "icon.png",
+    "vender": "CrayonTime",
+    "description": "Hand-drawn crayon digits that redraw themselves every minute"
+  },
+  "permissions": [
+    "data:os.device.info",
+    "data:user.hd.step",
+    "data:user.hd.heart_rate",
+    "data:user.hd.distance",
+    "data:user.hd.calorie"
+  ],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "3.0.0",
+      "target": "3.6.0",
+      "minVersion": "3.0"
+    }
+  },
+  "targets": {
+    "crayon": {
+      "module": {
+        "watchface": {
+          "path": "watchface/index",
+          "main": 1,
+          "editable": 1,
+          "lockscreen": 1
+        }
+      },
+      "platforms": [{ "st": "r" }, { "st": "s" }],
+      "designWidth": 480
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "appName": "Crayon Time"
+    }
+  },
+  "defaultLanguage": "en-US"
+}
