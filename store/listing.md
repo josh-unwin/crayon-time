@@ -47,6 +47,14 @@ Each 360×360, transparent background:
 
 Icon: `icon.png` (240×240, transparent).
 
+Second set (`set-2/`, 360×360, each well under 1MB):
+
+0. `0-main.png` — the main image: 10:08 with steps and heart rate
+1. `1-redraws-every-minute.gif` — animated: the same time redrawn 8 times
+2. `2-every-digit-different.png` — 11:11 with four different 1s
+3. `3-always-on.png` — the always-on display
+4. `4-customise.png` — the edit screen (long-press to choose each line)
+
 ## Permissions used
 
 - Device info (screen size, for layout)

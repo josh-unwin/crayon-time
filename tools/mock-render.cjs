@@ -57,6 +57,10 @@ face.build()
     }
   }
   if (level === 4) { const g = widgets.find((w) => w.type === 'GROUP'); await draw('images/edit/select.png', g.p.x, g.p.y); await draw('images/edit/tips.png', g.p.x + g.p.tips_x, g.p.y + g.p.tips_y)
+    // The watch writes the option name on the label; approximate it.
+    { const names = { 1: 'Steps', 2: 'Heart rate', 3: 'Battery', 4: 'Date', 5: 'Distance', 6: 'Calories', 100001: 'None' }
+      const tipsH = Math.ceil(44 * ratio); ctx.fillStyle = '#000'; ctx.font = `bold ${Math.round(26 * ratio)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillText(names[g.current] || '', g.p.x + g.p.tips_x + g.p.tips_width / 2, g.p.y + g.p.tips_y + tipsH / 2) }
     const g2 = widgets.filter((w) => w.type === 'GROUP')[1]; await draw('images/edit/unselect.png', g2.p.x, g2.p.y) }
   ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#fff'
   if (shape === 'r') { ctx.beginPath(); ctx.arc(W / 2, H / 2, W / 2, 0, Math.PI * 2); ctx.fill() }
